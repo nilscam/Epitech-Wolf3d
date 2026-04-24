@@ -61,14 +61,19 @@ Make targets: `all`, `re`, `clean`, `fclean`.
 | Z / Q / S / D        | Move / strafe (AZERTY layout)    |
 | Left / Right arrows  | Turn camera                      |
 | Up / Down arrows     | Move forward / back              |
+| Page Up / Page Down  | Look up / down (pitch)           |
 | Mouse                | Look (opt-in — see note below)   |
 | Left click / Space   | Fire                             |
-| E                    | Open door / pick up key          |
+| E                    | Open door / use key on locked door |
 | F                    | Toggle flashlight                |
 | M                    | Toggle minimap                   |
 | Tab                  | Quick save                       |
 | Esc                  | Pause (in game) / quit (in menu) |
 | Return               | Confirm menu selection           |
+
+Walking over a key or medkit picks it up automatically — keys open the
+locked doors marked **`d`** on the minimap (yellow). Medkits restore
+30 HP if you're not at full health.
 
 **Mouse look is off by default.** On macOS — especially with the built-in
 trackpad — the OS doesn't reliably honour the cursor warp that relative mouse
@@ -83,11 +88,15 @@ The first line is `WIDTH HEIGHT`. Every subsequent line is one row of the grid:
 | Char        | Meaning                            |
 |-------------|------------------------------------|
 | `.` / space | Empty walkable tile                |
-| `1` or `#`  | Brick wall                         |
-| `2`         | Stone wall                         |
-| `3`         | Wood wall                          |
-| `4`         | Metal wall                         |
-| `D`         | Door                               |
+| `1` or `#`  | Brick wall (height 1)              |
+| `2`         | Stone wall (height 1)              |
+| `3`         | Wood wall (height 1)               |
+| `4`         | Metal wall (height 1)              |
+| `!`         | Tall brick wall (height 2)         |
+| `@`         | Tall stone wall (height 2)         |
+| `^`         | Extra-tall column (height 3)       |
+| `D`         | Door (unlocked)                    |
+| `d`         | Door (locked — needs a key)        |
 | `X`         | Exit tile (win condition)          |
 | `P`         | Player start position              |
 | `G`         | Grunt enemy spawn                  |

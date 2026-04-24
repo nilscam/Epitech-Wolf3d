@@ -31,15 +31,28 @@ static inline const sfImage *wall_image_for(const textures_t *t, int tile)
 {
     int idx = 0;
     switch (tile) {
-        case TILE_WALL_BRICK: idx = 0; break;
-        case TILE_WALL_STONE: idx = 1; break;
-        case TILE_WALL_WOOD:  idx = 2; break;
-        case TILE_WALL_METAL: idx = 3; break;
-        case TILE_DOOR:       idx = 3; break; /* metal-looking for door */
-        default:              idx = 0; break;
+        case TILE_WALL_BRICK:
+        case TILE_WALL_BRICK_TALL: idx = 0; break;
+        case TILE_WALL_STONE:
+        case TILE_WALL_STONE_TALL: idx = 1; break;
+        case TILE_WALL_WOOD:       idx = 2; break;
+        case TILE_WALL_METAL:      idx = 3; break;
+        case TILE_WALL_COLUMN:     idx = 3; break; /* metal column */
+        case TILE_DOOR:            idx = 3; break;
+        default:                   idx = 0; break;
     }
     if (idx < 0 || idx >= NUM_WALL_TEX) idx = 0;
     return t->wall_images[idx];
+}
+
+static inline float tile_height(int tile)
+{
+    switch (tile) {
+        case TILE_WALL_BRICK_TALL:
+        case TILE_WALL_STONE_TALL: return 2.0f;
+        case TILE_WALL_COLUMN:     return 3.0f;
+        default:                   return 1.0f;
+    }
 }
 
 static void put_pixel(gfx_t *gfx, int x, int y, sfUint8 r, sfUint8 gc, sfUint8 b)
@@ -70,12 +83,33 @@ static float distance_shade(float d)
     return s;
 }
 
-/* Cast floor & ceiling per row (Lode approach) */
+/* Current horizon row in screen space — shifted by the player's pitch and a
+   small head-bob while moving. All projection math is centred on this value
+   instead of h/2 so the whole camera can look up/down. */
+int view_horizon_y(const game_t *g)
+{
+    int h = g->gfx.height;
+    float head_bob = 0.0f;
+    if (g->player.is_moving)
+        head_bob = sinf(g->player.bob_phase * 2.0f) * 3.0f;
+    int y = h / 2 + (int)g->player.pitch + (int)head_bob;
+    /* soft clamp so we still get floors / ceilings on-screen */
+    int margin = 40;
+    if (y < margin)     y = margin;
+    if (y > h - margin) y = h - margin;
+    return y;
+}
+
+/* Cast floor & ceiling per row (Lode approach), centred on the current
+   view horizon. Floor is drawn below horizon, ceiling above, with their
+   own independent per-row row-distance computation so pitch behaves
+   symmetrically in both directions. */
 static void draw_floor_ceiling(game_t *g)
 {
     const player_t *p = &g->player;
     gfx_t *gfx = &g->gfx;
     int w = gfx->width, h = gfx->height;
+    int horizon_y = view_horizon_y(g);
     const sfImage *fimg = g->tex.floor_image;
     const sfImage *cimg = g->tex.ceiling_image;
     if (!fimg || !cimg) return;
@@ -89,18 +123,17 @@ static void draw_floor_ceiling(game_t *g)
     float rayDirY0 = p->dir.y - p->plane.y;
     float rayDirX1 = p->dir.x + p->plane.x;
     float rayDirY1 = p->dir.y + p->plane.y;
+    float posZ = 0.5f * (float)h;
 
-    for (int y = h / 2 + 1; y < h; y++) {
-        int pp = y - h / 2;
-        float posZ = 0.5f * (float)h;
+    /* floor: rows below horizon */
+    for (int y = horizon_y + 1; y < h; y++) {
+        int pp = y - horizon_y;
         float rowDistance = posZ / (float)pp;
         float floorStepX = rowDistance * (rayDirX1 - rayDirX0) / (float)w;
         float floorStepY = rowDistance * (rayDirY1 - rayDirY0) / (float)w;
         float floorX = p->pos.x + rowDistance * rayDirX0;
         float floorY = p->pos.y + rowDistance * rayDirY0;
         float shadef = distance_shade(rowDistance);
-
-        int ymirror = h - y - 1;
 
         for (int x = 0; x < w; x++) {
             int cellX = (int)floorf(floorX);
@@ -113,32 +146,54 @@ static void draw_floor_ceiling(game_t *g)
             sfUint8 fr = fc.r, fgc = fc.g, fb = fc.b;
             shade(&fr, &fgc, &fb, shadef);
             put_pixel(gfx, x, y, fr, fgc, fb);
-
-            int ctx = (int)(cw * (floorX - (float)cellX)) & (cw - 1);
-            int cty = (int)(ch * (floorY - (float)cellY)) & (ch - 1);
-            if (ctx < 0) ctx += cw;
-            if (cty < 0) cty += ch;
-            sfColor cc = img_get(cimg, (unsigned)ctx, (unsigned)cty);
-            sfUint8 cr = cc.r, cg = cc.g, cb = cc.b;
-            shade(&cr, &cg, &cb, shadef * 0.7f);
-            put_pixel(gfx, x, ymirror, cr, cg, cb);
-
             floorX += floorStepX;
             floorY += floorStepY;
+        }
+    }
+
+    /* ceiling: rows above horizon */
+    for (int y = 0; y < horizon_y; y++) {
+        int pp = horizon_y - y;
+        float rowDistance = posZ / (float)pp;
+        float stepX = rowDistance * (rayDirX1 - rayDirX0) / (float)w;
+        float stepY = rowDistance * (rayDirY1 - rayDirY0) / (float)w;
+        float fx = p->pos.x + rowDistance * rayDirX0;
+        float fy = p->pos.y + rowDistance * rayDirY0;
+        float shadef = distance_shade(rowDistance) * 0.7f;
+
+        for (int x = 0; x < w; x++) {
+            int cellX = (int)floorf(fx);
+            int cellY = (int)floorf(fy);
+            int tx = (int)(cw * (fx - (float)cellX)) & (cw - 1);
+            int ty = (int)(ch * (fy - (float)cellY)) & (ch - 1);
+            if (tx < 0) tx += cw;
+            if (ty < 0) ty += ch;
+            sfColor cc = img_get(cimg, (unsigned)tx, (unsigned)ty);
+            sfUint8 cr = cc.r, cg = cc.g, cb = cc.b;
+            shade(&cr, &cg, &cb, shadef);
+            put_pixel(gfx, x, y, cr, cg, cb);
+            fx += stepX;
+            fy += stepY;
         }
     }
 }
 
 static void draw_wall_column(game_t *g, int x, int tile,
                              float perpDist, int side,
-                             float wallX, bool door_shifted, float door_open)
+                             float wallX, bool door_shifted, float door_open,
+                             float wall_height)
 {
     gfx_t *gfx = &g->gfx;
     int h = gfx->height;
-    int lineHeight = (int)((float)h / perpDist);
-    if (lineHeight < 1) lineHeight = 1;
-    int draw_start = -lineHeight / 2 + h / 2;
-    int draw_end   =  lineHeight / 2 + h / 2;
+    int horizon_y = view_horizon_y(g);
+    float lineHeight = (float)h / perpDist;
+    if (lineHeight < 1.0f) lineHeight = 1.0f;
+
+    /* eye at z=0.5; wall from z=0 to z=wall_height.
+       Screen y of a world z is: horizon_y - (z - 0.5) * lineHeight. */
+    int draw_start = (int)((float)horizon_y - (wall_height - 0.5f) * lineHeight);
+    int draw_end   = (int)((float)horizon_y + 0.5f * lineHeight);
+    int unclipped_start = draw_start;
     if (draw_start < 0) draw_start = 0;
     if (draw_end >= h)  draw_end = h - 1;
 
@@ -154,31 +209,34 @@ static void draw_wall_column(game_t *g, int x, int tile,
     if (texX < 0) texX = 0;
     if (texX >= tw) texX = tw - 1;
 
-    float step = (float)th / (float)lineHeight;
-    float texPos = (float)(draw_start - h / 2 + lineHeight / 2) * step;
+    /* One texture covers `wall_height` world units tiled vertically, so tall
+       walls show multiple texture repeats rather than stretching the art. */
+    float pixels_per_unit = lineHeight;
+    float tex_per_pixel   = (float)th / pixels_per_unit;
+    /* texY at the clipped draw_start, measured in texels from the top of the
+       wall (z = wall_height). */
+    float texPos = (float)(draw_start - unclipped_start) * tex_per_pixel;
 
     float shadef = distance_shade(perpDist);
-    if (side == 1) shadef *= 0.78f; /* side shade for perpendicular walls */
+    if (side == 1) shadef *= 0.78f;
 
-    /* door vertical offset: when opening, door "slides up" into ceiling.
-       Rather than shifting strip, we just darken & narrow from the top. */
+    /* door: slides up as it opens. We simply start rendering lower. */
     int door_top = draw_start;
     if (door_shifted) {
         int off = (int)((float)lineHeight * door_open);
         door_top = draw_start + off;
         if (door_top > draw_end) door_top = draw_end;
+        /* advance texture to match the shift */
+        texPos += (float)off * tex_per_pixel;
     }
 
-    for (int y = draw_start; y <= draw_end; y++) {
-        if (door_shifted && y < door_top) {
-            /* behind the rising door: show ceiling pass-through.
-               Skipping = keep existing ceiling pixel drawn earlier. */
-            texPos += step;
-            continue;
-        }
-        int texY = (int)texPos & (th - 1);
+    int render_start = door_shifted ? door_top : draw_start;
+    for (int y = render_start; y <= draw_end; y++) {
+        int texY = (int)texPos;
+        /* tile via modulo of power-of-two texture height (th is always 64) */
+        texY &= (th - 1);
         if (texY < 0) texY += th;
-        texPos += step;
+        texPos += tex_per_pixel;
         sfColor c = img_get(img, (unsigned)texX, (unsigned)texY);
         sfUint8 r = c.r, gc = c.g, b = c.b;
         shade(&r, &gc, &b, shadef);
@@ -259,6 +317,7 @@ void raycast_frame(game_t *g)
         else           wallX = p->pos.x + perpDist * rayDirX;
         wallX -= floorf(wallX);
 
-        draw_wall_column(g, x, tile, perpDist, side, wallX, door_hit, door_open);
+        draw_wall_column(g, x, tile, perpDist, side, wallX, door_hit, door_open,
+                         tile_height(tile));
     }
 }

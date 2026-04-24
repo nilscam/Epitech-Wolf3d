@@ -46,6 +46,9 @@ void minimap_render(game_t *g)
             else if (t == TILE_WALL_STONE) col = rgb_(110, 110, 120);
             else if (t == TILE_WALL_WOOD) col = rgb_(110, 70, 30);
             else if (t == TILE_WALL_METAL) col = rgb_(150, 150, 160);
+            else if (t == TILE_WALL_BRICK_TALL) col = rgb_(180, 80, 60);
+            else if (t == TILE_WALL_STONE_TALL) col = rgb_(150, 150, 170);
+            else if (t == TILE_WALL_COLUMN) col = rgb_(220, 180, 200);
             else if (t == TILE_DOOR) col = rgb_(200, 180, 60);
             else if (t == TILE_EXIT) col = rgb_(60, 200, 100);
             else col = rgba_(60, 60, 70, 180);

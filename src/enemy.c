@@ -14,6 +14,8 @@ void enemy_add(game_t *g, float x, float y, int type)
     memset(e, 0, sizeof(*e));
     e->pos.x = x;
     e->pos.y = y;
+    e->facing.x = 0.0f;
+    e->facing.y = 1.0f;    /* face "south" until they start moving */
     e->type  = type;
     e->active = true;
     e->state  = 0;
@@ -61,8 +63,10 @@ static void move_towards(const game_t *g, enemy_t *e, float tx, float ty, float 
     float dy = ty - e->pos.y;
     float d = sqrtf(dx*dx + dy*dy);
     if (d < 0.001f) return;
-    float nx = e->pos.x + (dx / d) * e->speed * dt;
-    float ny = e->pos.y + (dy / d) * e->speed * dt;
+    e->facing.x = dx / d;
+    e->facing.y = dy / d;
+    float nx = e->pos.x + e->facing.x * e->speed * dt;
+    float ny = e->pos.y + e->facing.y * e->speed * dt;
     if (!map_is_blocking(g, nx, e->pos.y)) e->pos.x = nx;
     if (!map_is_blocking(g, e->pos.x, ny)) e->pos.y = ny;
 }
@@ -98,6 +102,11 @@ void enemies_update(game_t *g, float dt)
                 if (dist > ENEMY_ATTACK_RANGE * 1.5f) {
                     e->state = 1;
                     break;
+                }
+                /* face the target while attacking */
+                if (dist > 0.001f) {
+                    e->facing.x = dx / dist;
+                    e->facing.y = dy / dist;
                 }
                 if (e->attack_cooldown <= 0.0f) {
                     g->player.health -= ENEMY_DAMAGE;

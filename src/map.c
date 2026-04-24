@@ -15,7 +15,11 @@ static int tile_from_char(char c)
         case '2':  return TILE_WALL_STONE;
         case '3':  return TILE_WALL_WOOD;
         case '4':  return TILE_WALL_METAL;
-        case 'D':  return TILE_DOOR;
+        case '!':  return TILE_WALL_BRICK_TALL;
+        case '@':  return TILE_WALL_STONE_TALL;
+        case '^':  return TILE_WALL_COLUMN;
+        case 'D':
+        case 'd':  return TILE_DOOR;   /* 'd' = locked door, handled separately */
         case 'X':  return TILE_EXIT;
         default:   return TILE_EMPTY;  /* sprites & spawns are placed on empty */
     }
@@ -97,7 +101,7 @@ int map_load(map_t *m, const char *path, game_t *g)
                 d->openness = 0.0f;
                 d->state = 0;
                 d->timer = 0.0f;
-                d->locked = false;
+                d->locked = (c == 'd');   /* lowercase 'd' = locked */
                 d->active = true;
             }
         }
@@ -120,8 +124,10 @@ bool map_is_wall(const map_t *m, int x, int y)
     if (x < 0 || y < 0 || x >= m->width || y >= m->height)
         return true;
     int t = m->grid[y][x];
-    return t == TILE_WALL_BRICK || t == TILE_WALL_STONE ||
-           t == TILE_WALL_WOOD  || t == TILE_WALL_METAL;
+    return t == TILE_WALL_BRICK      || t == TILE_WALL_STONE ||
+           t == TILE_WALL_WOOD       || t == TILE_WALL_METAL ||
+           t == TILE_WALL_BRICK_TALL || t == TILE_WALL_STONE_TALL ||
+           t == TILE_WALL_COLUMN;
 }
 
 bool map_is_blocking(const game_t *g, float fx, float fy)
@@ -131,9 +137,19 @@ bool map_is_blocking(const game_t *g, float fx, float fy)
     if (x < 0 || y < 0 || x >= g->map.width || y >= g->map.height)
         return true;
     int t = g->map.grid[y][x];
-    if (t == TILE_EMPTY || t == TILE_EXIT) return false;
+    if (t == TILE_EMPTY || t == TILE_EXIT) {
+        /* Barrels block movement even though they live in the sprite list. */
+        for (int i = 0; i < g->num_sprites; i++) {
+            const sprite_t *s = &g->sprites[i];
+            if (!s->active || s->texture != SPR_BARREL) continue;
+            float dx = fx - s->pos.x;
+            float dy = fy - s->pos.y;
+            if (dx * dx + dy * dy < 0.16f)   /* 0.4 unit radius */
+                return true;
+        }
+        return false;
+    }
     if (t == TILE_DOOR) {
-        /* blocking unless door open enough */
         for (int i = 0; i < g->num_doors; i++) {
             const door_t *d = &g->doors[i];
             if (d->tile_x == x && d->tile_y == y)
@@ -141,5 +157,5 @@ bool map_is_blocking(const game_t *g, float fx, float fy)
         }
         return true;
     }
-    return true;   /* walls block */
+    return true;   /* all wall tiles (regular or tall) block movement */
 }

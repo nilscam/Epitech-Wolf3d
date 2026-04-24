@@ -6,6 +6,7 @@ typedef struct {
     float   x, y;
     int     tex;
     float   dist;
+    bool    flip_x;      /* horizontal mirror (used for the "other" side) */
 } render_sprite_t;
 
 static void put_pixel(gfx_t *gfx, int x, int y, sfUint8 r, sfUint8 gc, sfUint8 b, sfUint8 a)
@@ -65,15 +66,43 @@ void sprite_render_all(game_t *g)
         list[n].y = g->sprites[i].pos.y;
         list[n].tex = g->sprites[i].texture;
         list[n].dist = dist2(list[n].x, list[n].y, g->player.pos.x, g->player.pos.y);
+        list[n].flip_x = false;
         n++;
     }
     for (int i = 0; i < g->num_enemies; i++) {
         const enemy_t *e = &g->enemies[i];
         if (!e->active) continue;
+        /* Pick the enemy's current facing sprite relative to the viewer.
+             dot  = facing . (player_from_enemy);
+                 > 0.5  → enemy is looking toward the player  → FRONT
+                 < -0.5 → enemy has its back to the player    → BACK
+                 else   → side profile
+             For sides, a horizontal flip picks left vs. right silhouette via
+             the sign of the 2D cross product. */
+        float ex = g->player.pos.x - e->pos.x;
+        float ey = g->player.pos.y - e->pos.y;
+        float elen = sqrtf(ex*ex + ey*ey);
+        float fx = e->facing.x, fy = e->facing.y;
+        float dot = 0.0f;
+        float cross = 0.0f;
+        if (elen > 0.001f) {
+            ex /= elen; ey /= elen;
+            dot   = fx * ex + fy * ey;
+            cross = fx * ey - fy * ex;
+        }
+        int base_front = (e->type == 0) ? SPR_ENEMY_GRUNT      : SPR_ENEMY_DOG;
+        int base_side  = (e->type == 0) ? SPR_ENEMY_GRUNT_SIDE : SPR_ENEMY_DOG_SIDE;
+        int base_back  = (e->type == 0) ? SPR_ENEMY_GRUNT_BACK : SPR_ENEMY_DOG_BACK;
+        int tex_pick;
+        bool flip = false;
+        if (dot > 0.5f)         tex_pick = base_front;
+        else if (dot < -0.5f)   tex_pick = base_back;
+        else                    { tex_pick = base_side; flip = (cross > 0.0f); }
         list[n].x = e->pos.x;
         list[n].y = e->pos.y;
-        list[n].tex = (e->type == 0) ? SPR_ENEMY_GRUNT : SPR_ENEMY_DOG;
+        list[n].tex = tex_pick;
         list[n].dist = dist2(list[n].x, list[n].y, g->player.pos.x, g->player.pos.y);
+        list[n].flip_x = flip;
         n++;
     }
     qsort(list, (size_t)n, sizeof(list[0]), cmp_sprite_far_to_near);
@@ -81,6 +110,7 @@ void sprite_render_all(game_t *g)
     const player_t *p = &g->player;
     gfx_t *gfx = &g->gfx;
     int w = gfx->width, h = gfx->height;
+    int horizon_y = view_horizon_y(g);
     float invDet = 1.0f / (p->plane.x * p->dir.y - p->dir.x * p->plane.y);
 
     for (int si = 0; si < n; si++) {
@@ -102,8 +132,8 @@ void sprite_render_all(game_t *g)
         int spriteH = (int)fabsf((float)h / tY);
         if (spriteH < 1) continue;
         int spriteW = spriteH;
-        int drawStartY = -spriteH / 2 + h / 2;
-        int drawEndY   =  spriteH / 2 + h / 2;
+        int drawStartY = -spriteH / 2 + horizon_y;
+        int drawEndY   =  spriteH / 2 + horizon_y;
         int clipStartY = drawStartY < 0 ? 0 : drawStartY;
         int clipEndY   = drawEndY >= h ? h - 1 : drawEndY;
 
@@ -115,9 +145,10 @@ void sprite_render_all(game_t *g)
         for (int stripe = clipStartX; stripe < clipEndX; stripe++) {
             if (tY >= gfx->z_buffer[stripe]) continue;
             int texX = (int)(256 * (stripe - (-spriteW / 2 + screenX)) * tw / spriteW) / 256;
+            if (s->flip_x) texX = tw - 1 - texX;
             if (texX < 0 || texX >= tw) continue;
             for (int y = clipStartY; y < clipEndY; y++) {
-                int d = y * 256 - h * 128 + spriteH * 128;
+                int d = y * 256 - horizon_y * 256 + spriteH * 128;
                 int texY = ((d * th) / spriteH) / 256;
                 if (texY < 0 || texY >= th) continue;
                 sfColor c = img_get(img, (unsigned)texX, (unsigned)texY);

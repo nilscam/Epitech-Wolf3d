@@ -199,6 +199,58 @@ static sfImage *spr_grunt(void)
     return img;
 }
 
+static sfImage *spr_grunt_side(void)
+{
+    sfImage *img = new_image(TEX_SIZE, TEX_SIZE, rgba(0, 0, 0, 0));
+    /* head profile — nose pointing right */
+    for (int y = 8; y < 22; y++)
+        for (int x = 24; x < 44; x++) {
+            int dx = x - 34, dy = y - 15;
+            if (dx*dx + dy*dy <= 70)
+                img_set(img, (unsigned)x, (unsigned)y, rgb(210, 175, 140));
+        }
+    /* nose */
+    fill_rect(img, 42, 14, 3, 2, rgb(190, 150, 115));
+    /* single eye */
+    fill_rect(img, 37, 13, 2, 2, rgb(20, 20, 20));
+    /* body (narrower from the side) */
+    fill_rect(img, 24, 22, 18, 22, rgb(65, 65, 90));
+    /* belt */
+    fill_rect(img, 24, 40, 18, 3, rgb(40, 30, 20));
+    /* forward leg + rear leg */
+    fill_rect(img, 26, 43, 7, 18, rgb(40, 40, 60));
+    fill_rect(img, 34, 43, 7, 18, rgb(35, 35, 55));
+    /* gun-arm pointing forward */
+    fill_rect(img, 42, 26, 12, 4, rgb(65, 65, 90));
+    fill_rect(img, 52, 27, 5, 3, rgb(50, 50, 55));
+    return img;
+}
+
+static sfImage *spr_grunt_back(void)
+{
+    sfImage *img = new_image(TEX_SIZE, TEX_SIZE, rgba(0, 0, 0, 0));
+    /* head — no face features, just the back of it */
+    for (int y = 8; y < 22; y++)
+        for (int x = 22; x < 42; x++) {
+            int dx = x - 32, dy = y - 15;
+            if (dx*dx + dy*dy <= 80)
+                img_set(img, (unsigned)x, (unsigned)y, rgb(175, 140, 110));
+        }
+    /* collar / neck hair */
+    fill_rect(img, 25, 18, 14, 3, rgb(60, 45, 30));
+    /* back body */
+    fill_rect(img, 20, 22, 24, 22, rgb(55, 55, 80));
+    /* belt from behind */
+    fill_rect(img, 20, 40, 24, 3, rgb(30, 22, 15));
+    /* legs */
+    fill_rect(img, 22, 43, 8, 18, rgb(30, 30, 50));
+    fill_rect(img, 34, 43, 8, 18, rgb(30, 30, 50));
+    /* arms hanging at sides */
+    fill_rect(img, 14, 24, 6, 18, rgb(50, 50, 75));
+    fill_rect(img, 44, 24, 6, 18, rgb(50, 50, 75));
+    return img;
+}
+
 static sfImage *spr_dog(void)
 {
     sfImage *img = new_image(TEX_SIZE, TEX_SIZE, rgba(0, 0, 0, 0));
@@ -210,6 +262,35 @@ static sfImage *spr_dog(void)
     fill_rect(img, 33, 48, 6, 10, rgb(60, 35, 20));
     fill_rect(img, 43, 48, 6, 10, rgb(60, 35, 20));
     fill_rect(img, 4, 38, 10, 4, rgb(80, 50, 25));            /* tail */
+    return img;
+}
+
+static sfImage *spr_dog_side(void)
+{
+    /* spr_dog is already a side view; make a mirrored/tinted variant so the
+       side vs. side-toward-viewer reads differently. */
+    sfImage *img = new_image(TEX_SIZE, TEX_SIZE, rgba(0, 0, 0, 0));
+    fill_rect(img, 10, 34, 40, 14, rgb(80, 48, 26));
+    fill_rect(img, 8,  26, 14, 14, rgb(90, 55, 30));          /* head (facing left) */
+    fill_rect(img, 10, 28, 4, 4, rgb(200, 30, 30));            /* eye */
+    fill_rect(img, 15, 48, 6, 10, rgb(55, 32, 18));
+    fill_rect(img, 25, 48, 6, 10, rgb(55, 32, 18));
+    fill_rect(img, 35, 48, 6, 10, rgb(55, 32, 18));
+    fill_rect(img, 45, 48, 6, 10, rgb(55, 32, 18));
+    fill_rect(img, 50, 38, 10, 4, rgb(75, 45, 22));
+    return img;
+}
+
+static sfImage *spr_dog_back(void)
+{
+    sfImage *img = new_image(TEX_SIZE, TEX_SIZE, rgba(0, 0, 0, 0));
+    /* viewed from behind: rump and tail, no head */
+    fill_rect(img, 18, 30, 28, 18, rgb(85, 52, 28));
+    fill_rect(img, 22, 30, 20, 6,  rgb(100, 62, 34));
+    fill_rect(img, 30, 24, 4, 10,  rgb(70, 42, 22));            /* tail sticking up */
+    fill_rect(img, 20, 48, 6, 10, rgb(55, 32, 18));
+    fill_rect(img, 28, 48, 6, 10, rgb(55, 32, 18));
+    fill_rect(img, 38, 48, 6, 10, rgb(55, 32, 18));
     return img;
 }
 
@@ -336,12 +417,16 @@ int textures_load(textures_t *t)
         t->wall_textures[i] = sfTexture_createFromImage(t->wall_images[i], NULL);
         if (!t->wall_textures[i]) return die("wall texture create failed");
     }
-    t->sprite_images[SPR_ENEMY_GRUNT] = spr_grunt();
-    t->sprite_images[SPR_ENEMY_DOG]   = spr_dog();
-    t->sprite_images[SPR_BARREL]      = spr_barrel();
-    t->sprite_images[SPR_LAMP]        = spr_lamp();
-    t->sprite_images[SPR_KEY]         = spr_key();
-    t->sprite_images[SPR_MEDKIT]      = spr_medkit();
+    t->sprite_images[SPR_ENEMY_GRUNT]      = spr_grunt();
+    t->sprite_images[SPR_ENEMY_GRUNT_SIDE] = spr_grunt_side();
+    t->sprite_images[SPR_ENEMY_GRUNT_BACK] = spr_grunt_back();
+    t->sprite_images[SPR_ENEMY_DOG]        = spr_dog();
+    t->sprite_images[SPR_ENEMY_DOG_SIDE]   = spr_dog_side();
+    t->sprite_images[SPR_ENEMY_DOG_BACK]   = spr_dog_back();
+    t->sprite_images[SPR_BARREL]           = spr_barrel();
+    t->sprite_images[SPR_LAMP]             = spr_lamp();
+    t->sprite_images[SPR_KEY]              = spr_key();
+    t->sprite_images[SPR_MEDKIT]           = spr_medkit();
     for (int i = 0; i < NUM_SPRITE_TEX; i++) {
         if (!t->sprite_images[i]) return die("sprite image alloc failed");
         t->sprite_textures[i] = sfTexture_createFromImage(t->sprite_images[i], NULL);

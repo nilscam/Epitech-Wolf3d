@@ -1,6 +1,36 @@
 #include "wolf3d.h"
 #include <math.h>
 
+#define PICKUP_RADIUS2 0.36f   /* 0.6 units squared */
+
+static void check_pickups(game_t *g)
+{
+    float px = g->player.pos.x;
+    float py = g->player.pos.y;
+    for (int i = 0; i < g->num_sprites; i++) {
+        sprite_t *s = &g->sprites[i];
+        if (!s->active) continue;
+        float dx = s->pos.x - px;
+        float dy = s->pos.y - py;
+        float d2 = dx * dx + dy * dy;
+        if (d2 > PICKUP_RADIUS2) continue;
+        if (s->texture == SPR_KEY) {
+            g->player.keys++;
+            g->player.score += 25;
+            s->active = false;
+            audio_play(g->audio.pickup, g->settings.volume_sfx);
+        } else if (s->texture == SPR_MEDKIT) {
+            if (g->player.health < 100.0f) {
+                g->player.health += 30.0f;
+                if (g->player.health > 100.0f) g->player.health = 100.0f;
+                g->player.score += 10;
+                s->active = false;
+                audio_play(g->audio.pickup, g->settings.volume_sfx);
+            }
+        }
+    }
+}
+
 void player_init(player_t *p, float x, float y, float angle)
 {
     p->pos.x = x;
@@ -19,6 +49,8 @@ void player_init(player_t *p, float x, float y, float angle)
     p->bob_phase = 0.0f;
     p->weapon_cooldown = 0.0f;
     p->hurt_flash = 0.0f;
+    p->pitch = 0.0f;
+    p->is_moving = false;
 }
 
 void player_rotate(player_t *p, float angle)
@@ -55,13 +87,29 @@ void player_update(game_t *g, float dt)
     if (input_pressed(g, sfKeyQ))                                 strafe  -= 1.0f;
     if (input_pressed(g, sfKeyD))                                 strafe  += 1.0f;
 
-    if (forward != 0.0f || strafe != 0.0f) {
+    p->is_moving = (forward != 0.0f || strafe != 0.0f);
+    if (p->is_moving) {
         float len = sqrtf(forward*forward + strafe*strafe);
         forward /= len;
         strafe  /= len;
         player_move(g, forward, strafe, dt);
         p->bob_phase += dt * 8.0f;
     }
+
+    /* pitch (vertical look): PageUp / PageDown to tilt, returns toward
+       the horizon when no pitch key is held. Clamped so the horizon stays
+       on-screen. */
+    if (input_pressed(g, sfKeyPageUp))   p->pitch += 450.0f * dt;
+    if (input_pressed(g, sfKeyPageDown)) p->pitch -= 450.0f * dt;
+    if (!input_pressed(g, sfKeyPageUp) && !input_pressed(g, sfKeyPageDown)) {
+        /* gentle auto-recenter */
+        if (p->pitch >  1.0f) p->pitch -= 180.0f * dt;
+        else if (p->pitch < -1.0f) p->pitch += 180.0f * dt;
+        else p->pitch = 0.0f;
+    }
+    float max_pitch = (float)(g->gfx.height / 2 - 60);
+    if (p->pitch >  max_pitch) p->pitch =  max_pitch;
+    if (p->pitch < -max_pitch) p->pitch = -max_pitch;
 
     /* keyboard rotation */
     if (input_pressed(g, sfKeyLeft))  player_rotate(p, -ROT_SPEED * dt);
@@ -85,4 +133,6 @@ void player_update(game_t *g, float dt)
     if ((g->mouse_left && !g->mouse_left_prev) ||
         input_just_pressed(g, sfKeySpace))
         weapon_fire(g);
+
+    check_pickups(g);
 }

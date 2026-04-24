@@ -47,7 +47,7 @@ static inline sfColor img_get(const sfImage *img, unsigned x, unsigned y)
 #define MAX_DOORS       64
 #define TEX_SIZE        64
 #define NUM_WALL_TEX    4
-#define NUM_SPRITE_TEX  6
+#define NUM_SPRITE_TEX  10
 
 #define FOV             1.0472f   /* ~60 degrees in radians */
 #define MOVE_SPEED      3.0f
@@ -61,20 +61,27 @@ static inline sfColor img_get(const sfImage *img, unsigned x, unsigned y)
 #define STATE_WIN       5
 #define STATE_QUIT      6
 
-#define TILE_EMPTY      0
-#define TILE_WALL_BRICK 1
-#define TILE_WALL_STONE 2
-#define TILE_WALL_WOOD  3
-#define TILE_WALL_METAL 4
-#define TILE_DOOR       5
-#define TILE_EXIT       6
+#define TILE_EMPTY            0
+#define TILE_WALL_BRICK       1
+#define TILE_WALL_STONE       2
+#define TILE_WALL_WOOD        3
+#define TILE_WALL_METAL       4
+#define TILE_DOOR             5
+#define TILE_EXIT             6
+#define TILE_WALL_BRICK_TALL  7
+#define TILE_WALL_STONE_TALL  8
+#define TILE_WALL_COLUMN      9    /* extra-tall pillar, h=3 */
 
-#define SPR_ENEMY_GRUNT 0
-#define SPR_ENEMY_DOG   1
-#define SPR_BARREL      2
-#define SPR_LAMP        3
-#define SPR_KEY         4
-#define SPR_MEDKIT      5
+#define SPR_ENEMY_GRUNT       0  /* front view */
+#define SPR_ENEMY_DOG         1
+#define SPR_BARREL            2
+#define SPR_LAMP              3
+#define SPR_KEY               4
+#define SPR_MEDKIT            5
+#define SPR_ENEMY_GRUNT_SIDE  6
+#define SPR_ENEMY_GRUNT_BACK  7
+#define SPR_ENEMY_DOG_SIDE    8
+#define SPR_ENEMY_DOG_BACK    9
 
 typedef struct {
     float x;
@@ -93,6 +100,8 @@ typedef struct {
     float   bob_phase;
     float   weapon_cooldown;
     float   hurt_flash;
+    float   pitch;           /* horizon shift in pixels; +up, -down */
+    bool    is_moving;
 } player_t;
 
 typedef struct {
@@ -115,12 +124,13 @@ typedef struct {
 
 typedef struct {
     vec2f_t pos;
+    vec2f_t facing;        /* unit vector; direction the enemy last moved */
     float   health;
     float   speed;
     float   attack_cooldown;
     float   state_timer;
-    int     type;           /* 0 grunt, 1 dog */
-    int     state;          /* 0 idle, 1 chase, 2 attack, 3 dying, 4 dead */
+    int     type;          /* 0 grunt, 1 dog */
+    int     state;         /* 0 idle, 1 chase, 2 attack, 3 dying, 4 dead */
     int     anim_frame;
     bool    active;
 } enemy_t;
@@ -241,6 +251,7 @@ bool input_just_pressed(const game_t *g, sfKeyCode key);
 
 /* raycast.c */
 void raycast_frame(game_t *g);
+int  view_horizon_y(const game_t *g);
 
 /* render.c */
 void render_clear(gfx_t *gfx);
