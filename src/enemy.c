@@ -31,11 +31,12 @@ void enemy_damage(game_t *g, int idx, float dmg)
     if (!e->active || e->state == 4) return;
     e->health -= dmg;
     if (e->health <= 0.0f) {
-        e->state = 3;               /* dying */
-        e->state_timer = 0.6f;
+        e->state = 3;               /* dying — plays a short fade before removal */
+        e->state_timer = 0.35f;
         g->player.score += (e->type == 0) ? 100 : 50;
+        audio_play(g->audio.hurt, g->settings.volume_sfx * 0.9f);
     } else {
-        if (e->state == 0) e->state = 1;   /* aggro */
+        if (e->state == 0) e->state = 1;   /* aggro on hit */
     }
 }
 
@@ -105,13 +106,14 @@ void enemies_update(game_t *g, float dt)
                     audio_play(g->audio.hurt, g->settings.volume_sfx);
                 }
                 break;
-            case 3: /* dying */
+            case 3: /* dying — linger briefly then vanish */
                 e->state_timer -= dt;
                 if (e->state_timer <= 0.0f) {
                     e->state = 4;
+                    e->active = false;   /* stop rendering + block nothing */
                 }
                 break;
-            case 4: /* dead — inert sprite on the ground */
+            case 4: /* dead — removed from the world */
                 break;
             default: break;
         }

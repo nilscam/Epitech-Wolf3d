@@ -9,8 +9,9 @@ static void print_usage(void)
         "  A first-person raycasting game.\n"
         "\n"
         "  Keys in menus: Up/Down to move, Enter to select, Esc to go back.\n"
-        "  In game: WASD to move, Mouse to look, Left click / Space to fire,\n"
-        "           E to open doors, F to toggle flashlight, M to toggle map,\n"
+        "  In game: ZQSD to move, Left/Right arrows to turn,\n"
+        "           Left click / Space to fire, E to open doors,\n"
+        "           F to toggle flashlight, M to toggle map,\n"
         "           Tab to save, Esc to pause.\n");
 }
 

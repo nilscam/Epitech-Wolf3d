@@ -50,9 +50,9 @@ void player_update(game_t *g, float dt)
     player_t *p = &g->player;
 
     float forward = 0.0f, strafe = 0.0f;
-    if (input_pressed(g, sfKeyW) || input_pressed(g, sfKeyUp))    forward += 1.0f;
+    if (input_pressed(g, sfKeyZ) || input_pressed(g, sfKeyUp))    forward += 1.0f;
     if (input_pressed(g, sfKeyS) || input_pressed(g, sfKeyDown))  forward -= 1.0f;
-    if (input_pressed(g, sfKeyA))                                 strafe  -= 1.0f;
+    if (input_pressed(g, sfKeyQ))                                 strafe  -= 1.0f;
     if (input_pressed(g, sfKeyD))                                 strafe  += 1.0f;
 
     if (forward != 0.0f || strafe != 0.0f) {

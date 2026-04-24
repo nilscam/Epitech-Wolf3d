@@ -58,7 +58,7 @@ Make targets: `all`, `re`, `clean`, `fclean`.
 
 | Key                  | Action                           |
 |----------------------|----------------------------------|
-| W / A / S / D        | Move / strafe                    |
+| Z / Q / S / D        | Move / strafe (AZERTY layout)    |
 | Left / Right arrows  | Turn camera                      |
 | Up / Down arrows     | Move forward / back              |
 | Mouse                | Look (opt-in — see note below)   |
